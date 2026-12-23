@@ -18,6 +18,7 @@ class UsageActivity : Activity() {
     private lateinit var list: LinearLayout
     private var shell: IShell? = null
     private var bound = false
+    private var crash: String? = null
 
     private val args by lazy {
         Shizuku.UserServiceArgs(ComponentName(packageName, ShellService::class.java.name))
@@ -59,6 +60,7 @@ class UsageActivity : Activity() {
             addView(root)
         })
         Shizuku.addRequestPermissionResultListener(granted)
+        CrashLog.take(this)?.let { crash = it }
     }
 
     override fun onResume() {
@@ -73,6 +75,12 @@ class UsageActivity : Activity() {
     }
 
     private fun connect() {
+        // Lần trước bị văng thì hiện lỗi trước, bấm Cập nhật để đọc tiếp
+        crash?.let {
+            message("Lần trước app bị lỗi. Chụp màn hình này gửi để sửa, rồi bấm Cập nhật.\n\n$it")
+            crash = null
+            return
+        }
         if (!Shizuku.pingBinder()) {
             message(
                 "Shizuku chưa chạy.\n\n1. Cài app Shizuku từ CH Play.\n" +
@@ -107,7 +115,8 @@ class UsageActivity : Activity() {
                 text to Usage.parse(text)
             }
             runOnUiThread {
-                result.fold({ show(it.first, it.second) }, { message("Lỗi: ${it.message}") })
+                result.mapCatching { show(it.first, it.second) }
+                    .onFailure { message("Lỗi, chụp màn hình này gửi để sửa:\n\n" + it.stackTraceToString().take(1500)) }
             }
         }
     }
@@ -155,7 +164,8 @@ class UsageActivity : Activity() {
             1000 -> return "Hệ thống Android"
         }
         val pm = packageManager
-        val names = pm.getPackagesForUid(uid)?.map {
+        // App thuộc không gian khác (app nhân bản, thư mục bảo mật) có thể không cho đọc tên
+        val names = runCatching { pm.getPackagesForUid(uid) }.getOrNull()?.map {
             runCatching { pm.getApplicationLabel(pm.getApplicationInfo(it, 0)).toString() }.getOrDefault(it)
         }
         if (names.isNullOrEmpty()) return "Dịch vụ hệ thống ($key)"

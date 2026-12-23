@@ -11,8 +11,8 @@ android {
         applicationId = "com.ruby.pintracker"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
 
     // Khóa cố định để bản mới cài đè được lên bản cũ
