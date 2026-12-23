@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -19,6 +22,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private lateinit var level: TextView
     private lateinit var status: TextView
+    private lateinit var sub: TextView
     private lateinit var details: TextView
     private lateinit var chart: ChartView
     private val handler = Handler(Looper.getMainLooper())
@@ -29,24 +33,49 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val d = resources.displayMetrics.density
-        val pad = (20 * d).toInt()
+        val pad = (16 * d).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            fitsSystemWindows = true
         }
-        fun add(v: View, height: Int = -2) = root.addView(v, LinearLayout.LayoutParams(-1, height))
-        fun label(size: Float) = TextView(this).apply { textSize = size; setPadding(0, pad / 3, 0, pad / 3) }
+        fun label(size: Float, bold: Boolean = false) = TextView(this).apply {
+            textSize = size
+            setPadding(0, pad / 4, 0, pad / 4)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+        }
+        // Mỗi nhóm thông tin nằm trong một ô bo góc
+        fun card(title: String?): LinearLayout {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, pad, pad, pad)
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(38, 128, 128, 128))
+                    cornerRadius = 16 * d
+                }
+            }
+            if (title != null) box.addView(label(18f, true).apply { text = title })
+            root.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad })
+            return box
+        }
 
-        level = label(64f).apply { gravity = Gravity.CENTER }
-        status = label(16f).apply { gravity = Gravity.CENTER }
-        details = label(16f)
+        val top = card(null)
+        level = label(72f, true).apply { gravity = Gravity.CENTER }
+        status = label(22f, true).apply { gravity = Gravity.CENTER }
+        sub = label(16f).apply { gravity = Gravity.CENTER }
+        top.addView(level); top.addView(status); top.addView(sub)
+
         chart = ChartView(this)
-        add(level); add(status); add(chart, (220 * d).toInt()); add(details)
+        card("Pin đã thay đổi thế nào").addView(chart, LinearLayout.LayoutParams(-1, (200 * d).toInt()))
+
+        details = label(18f).apply { setLineSpacing(8 * d, 1f) }
+        card("Tình trạng máy").addView(details)
+
+        val settings = card("Nhắc sạc pin")
+        fun add(v: View) = settings.addView(v, LinearLayout.LayoutParams(-1, -2))
 
         val prefs = Store.prefs(this)
         val toggle = Switch(this).apply {
-            text = "Theo dõi nền và cảnh báo"
+            text = "Bật nhắc nhở"
             textSize = 16f
             isChecked = prefs.getBoolean("on", true)
             setOnCheckedChangeListener { _, on ->
@@ -74,10 +103,13 @@ class MainActivity : Activity() {
             })
             add(t); add(bar)
         }
-        slider("high", "Báo rút sạc khi đạt", 80, 50, 100)
-        slider("low", "Báo cắm sạc khi còn", 20, 5, 50)
+        slider("high", "Nhắc rút sạc khi pin lên", 80, 50, 100)
+        slider("low", "Nhắc cắm sạc khi pin còn", 20, 5, 50)
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(ScrollView(this).apply {
+            fitsSystemWindows = true
+            addView(root)
+        })
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -94,21 +126,30 @@ class MainActivity : Activity() {
         val history = Store.load(this)
         chart.samples = history
         level.text = "${i.level}%"
+        level.setTextColor(
+            when {
+                i.level <= 20 -> Color.rgb(229, 57, 53)
+                i.level <= 50 -> Color.rgb(251, 140, 0)
+                else -> Color.rgb(67, 160, 71)
+            }
+        )
         // Chỉ ước tính khi lịch sử mới nhất còn khớp trạng thái hiện tại
         val last = history.lastOrNull()?.takeIf { it.charging == i.charging }
         val left = if (last == null) null else Logic.minutesLeft(history)
-        val state = if (i.charging) "Đang cắm sạc" else "Đang dùng pin"
+        val time = left?.let { if (it >= 60) "${it / 60} giờ ${it % 60} phút" else "$it phút" }
         status.text = when {
-            left == null -> state
-            else -> "$state · còn khoảng ${left / 60} giờ ${left % 60} phút ${if (i.charging) "nữa đầy" else "sử dụng"}"
+            i.charging && i.level >= 100 -> "Pin đã đầy"
+            i.charging && time != null -> "Còn $time nữa là đầy"
+            i.charging -> "Đang sạc"
+            time != null -> "Dùng được khoảng $time nữa"
+            else -> "Đang tính thời gian còn lại…"
         }
-        details.text = listOf(
-            "Nhiệt độ: ${i.temp}°C",
-            "Điện áp: ${"%.2f".format(i.volt)} V",
-            "Dòng điện: ${i.currentMa?.let { "$it mA" } ?: "máy không hỗ trợ"}",
-            "Nguồn sạc: ${i.plug}",
-            "Tình trạng: ${i.health}",
-            "Loại pin: ${i.tech}"
-        ).joinToString("\n")
+        sub.text = if (i.charging) "Đang cắm sạc" else "Không cắm sạc"
+        val heat = when {
+            i.temp >= 42 -> "Nóng, nên để máy nghỉ"
+            i.temp >= 37 -> "Hơi ấm"
+            else -> "Bình thường"
+        }
+        details.text = "Nhiệt độ: ${Math.round(i.temp)}°C ($heat)\nPin: ${i.health}"
     }
 }
