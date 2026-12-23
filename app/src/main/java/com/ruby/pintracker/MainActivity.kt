@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -63,6 +64,12 @@ class MainActivity : Activity() {
         status = label(22f, true).apply { gravity = Gravity.CENTER }
         sub = label(16f).apply { gravity = Gravity.CENTER }
         top.addView(level); top.addView(status); top.addView(sub)
+
+        root.addView(Button(this).apply {
+            text = "Cái gì đang tốn pin?"
+            textSize = 18f
+            setOnClickListener { startActivity(Intent(this@MainActivity, UsageActivity::class.java)) }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad })
 
         chart = ChartView(this)
         card("Pin đã thay đổi thế nào").addView(chart, LinearLayout.LayoutParams(-1, (200 * d).toInt()))
