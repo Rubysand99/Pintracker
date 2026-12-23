@@ -32,6 +32,10 @@ class ChartView(context: Context) : View(context) {
         val start = System.currentTimeMillis() - 24 * 3_600_000L
         fun x(t: Long) = left + w * ((t - start) / (24 * 3_600_000f))
         fun y(l: Int) = top + h * (100 - l) / 100
+        for (s in samples) {
+            line.color = if (s.charging) Color.rgb(67, 160, 71) else Color.rgb(251, 140, 0)
+            canvas.drawCircle(x(s.time), y(s.level), 2 * d, line)
+        }
         for ((a, b) in samples.zipWithNext()) {
             if (b.time - a.time > 30 * 60_000L) continue // mất dữ liệu thì không nối
             line.color = if (a.charging) Color.rgb(67, 160, 71) else Color.rgb(251, 140, 0)

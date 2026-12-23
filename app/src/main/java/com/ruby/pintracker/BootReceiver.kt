@@ -8,7 +8,7 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val ok = intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
-        if (ok && Store.prefs(context).getBoolean("on", false)) {
+        if (ok && Store.prefs(context).getBoolean("on", true)) {
             context.startForegroundService(Intent(context, BatteryService::class.java))
         }
     }

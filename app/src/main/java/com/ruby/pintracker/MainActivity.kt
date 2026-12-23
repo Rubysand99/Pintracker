@@ -48,7 +48,7 @@ class MainActivity : Activity() {
         val toggle = Switch(this).apply {
             text = "Theo dõi nền và cảnh báo"
             textSize = 16f
-            isChecked = prefs.getBoolean("on", false)
+            isChecked = prefs.getBoolean("on", true)
             setOnCheckedChangeListener { _, on ->
                 prefs.edit().putBoolean("on", on).apply()
                 val s = Intent(this@MainActivity, BatteryService::class.java)
