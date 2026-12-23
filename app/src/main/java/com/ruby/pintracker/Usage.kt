@@ -3,7 +3,7 @@ package com.ruby.pintracker
 /** Đọc phần "Estimated power use" của `dumpsys batterystats`. */
 data class Item(val key: String, val mah: Double)
 
-data class Report(val total: Double?, val apps: List<Item>, val parts: List<Item>)
+data class Report(val total: Double?, val apps: List<Item>, val parts: List<Item>, val capacity: Double?)
 
 object Usage {
     private const val NUM = """(\d+(?:\.\d+)?(?:E-?\d+)?)"""
@@ -18,14 +18,26 @@ object Usage {
         .takeWhile { it.index == 0 || it.value.isNotBlank() }
         .joinToString("\n") { it.value }
 
+    private val capacity = Regex("""Capacity:\s*$NUM""", RegexOption.IGNORE_CASE)
+
+    // Android in thêm các bảng con (bật/tắt màn hình...) nên một mục lặp nhiều lần.
+    // Số lớn nhất là tổng, các số còn lại chỉ là một phần của nó.
+    private fun merge(items: List<Item>) = items.groupBy { it.key }
+        .map { (key, same) -> Item(key, same.maxOf { it.mah }) }
+        .sortedByDescending { it.mah }
+
+    fun percent(mah: Double, capacity: Double) = mah * 100 / capacity
+
     fun parse(text: String): Report {
+        var size: Double? = null
         var total: Double? = null
         val apps = mutableListOf<Item>()
         val parts = mutableListOf<Item>()
         for (line in text.lines().drop(1)) {
+            if (size == null) size = capacity.find(line)?.groupValues?.get(1)?.toDouble()?.takeIf { it > 0 }
             val d = drain.find(line)
             if (d != null) {
-                total = d.groupValues[1].toDouble()
+                if (total == null) total = d.groupValues[1].toDouble()
                 continue
             }
             val u = uidLine.find(line)
@@ -37,7 +49,7 @@ object Usage {
             val name = p.groupValues[1].trim().lowercase()
             if (name != "capacity") parts += Item(name, p.groupValues[2].toDouble())
         }
-        return Report(total, apps.sortedByDescending { it.mah }, parts.sortedByDescending { it.mah })
+        return Report(total, merge(apps), merge(parts), size)
     }
 
     /** "u0a123" -> 10123, "1000" -> 1000 */

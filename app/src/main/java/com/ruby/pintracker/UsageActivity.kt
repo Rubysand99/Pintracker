@@ -140,21 +140,29 @@ class UsageActivity : Activity() {
             row("Chưa đọc được số liệu. Chụp màn hình này gửi để sửa:\n\n" + raw.take(1500), 13f)
             return
         }
+        val cap = r.capacity
         row("Tính từ lần sạc đầy gần nhất. Số là Android ước lượng." +
-            (r.total?.let { "\nTổng đã tốn: khoảng ${it.toInt()} mAh" } ?: ""), 15f)
-        if (r.parts.isNotEmpty()) {
-            row("Phần cứng", 20f)
-            r.parts.filter { it.mah > 0 }.forEach { row("${Usage.partName(it.key)}: ${mah(it.mah)}") }
-        }
+            (r.total?.let { "\nTổng đã tốn: khoảng ${amount(it, cap)}" } ?: ""), 15f)
         row("Ứng dụng và hệ thống", 20f)
-        row("Phần này có trùng với phần cứng, nên đừng cộng hai phần lại.", 14f)
-        r.apps.filter { it.mah > 0 }.forEach { row("${appName(it.key)}: ${mah(it.mah)}") }
+        r.apps.filter { it.mah > 0 }.forEach { row("${appName(it.key)}: ${amount(it.mah, cap)}") }
+        if (r.parts.isNotEmpty()) {
+            row("Theo bộ phận máy", 20f)
+            row("Đây là cùng lượng pin ở trên nhưng chia theo bộ phận, đừng cộng thêm.", 14f)
+            r.parts.filter { it.mah > 0 }.forEach { row("${Usage.partName(it.key)}: ${amount(it.mah, cap)}") }
+        }
     }
 
-    private fun mah(v: Double) = when {
-        v >= 10 -> "${v.toInt()} mAh"
-        v >= 0.01 -> "${"%.2f".format(v)} mAh"
-        else -> "dưới 0,01 mAh"
+    private fun amount(mah: Double, capacity: Double?): String {
+        val main = "${number(mah)} mAh"
+        if (capacity == null) return main
+        return "$main (${number(Usage.percent(mah, capacity))}% pin)"
+    }
+
+    private fun number(v: Double) = when {
+        v >= 10 -> "${Math.round(v)}"
+        v >= 0.1 -> "%.1f".format(v)
+        v >= 0.01 -> "%.2f".format(v)
+        else -> "dưới 0,01"
     }
 
     private fun appName(key: String): String {

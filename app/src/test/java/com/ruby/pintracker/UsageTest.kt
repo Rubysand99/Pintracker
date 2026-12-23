@@ -24,6 +24,13 @@ class UsageTest {
         assertEquals(listOf("screen", "cpu"), r.parts.map { it.key })
     }
 
+    @Test fun mergesRepeatedRows() {
+        val r = Usage.parse("Estimated power use (mAh):\n Capacity: 5000, Computed drain: 812\n cpu: 1203\n cpu: 842\n UID 1000: 12\n UID 1000: 3")
+        assertEquals(listOf(Item("cpu", 1203.0)), r.parts)
+        assertEquals(listOf(Item("1000", 12.0)), r.apps)
+        assertEquals(5000.0, r.capacity!!, 0.0)
+    }
+
     @Test fun uid() {
         assertEquals(10123, Usage.uid("u0a123"))
         assertEquals(1000, Usage.uid("1000"))
